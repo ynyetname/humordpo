@@ -1,0 +1,7 @@
+{
+  "model": "gpt2",
+  "beta": 0.1,
+  "train_size": 9576,
+  "seed": 42,
+  "load_4bit": false
+}

@@ -1,0 +1,28 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "beta": 0.5,
+  "train_size": 9576,
+  "seed": 42,
+  "load_4bit": true,
+  "init_adapter": "runs/sft_Qwen2.5-1.5B-Instruct/adapter",
+  "val_pre": {
+    "accuracy": 0.5384615659713745,
+    "mean_gap": 1.0277321338653564,
+    "n": 507
+  },
+  "test_pre": {
+    "accuracy": 0.5438596606254578,
+    "mean_gap": 0.6601682901382446,
+    "n": 513
+  },
+  "val_post": {
+    "accuracy": 0.5542406439781189,
+    "mean_gap": 2.1355841159820557,
+    "n": 507
+  },
+  "test_post": {
+    "accuracy": 0.5614035129547119,
+    "mean_gap": 2.057248830795288,
+    "n": 513
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "model": "gpt2",
+  "beta": 0.1,
+  "train_size": 9576,
+  "seed": 42,
+  "load_4bit": false,
+  "init_adapter": "runs/sft_gpt2/adapter",
+  "val_pre": {
+    "accuracy": 0.4970414340496063,
+    "mean_gap": -0.47742846608161926,
+    "n": 507
+  },
+  "test_pre": {
+    "accuracy": 0.5009746551513672,
+    "mean_gap": -0.7574554085731506,
+    "n": 513
+  },
+  "val_post": {
+    "accuracy": 0.5779092907905579,
+    "mean_gap": 3.70493745803833,
+    "n": 507
+  },
+  "test_post": {
+    "accuracy": 0.5692007541656494,
+    "mean_gap": 4.694765090942383,
+    "n": 513
+  }
+}
