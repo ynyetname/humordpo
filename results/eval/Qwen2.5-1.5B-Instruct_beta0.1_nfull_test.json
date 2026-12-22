@@ -1,0 +1,29 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "adapter": "runs/Qwen2.5-1.5B-Instruct_beta0.1_nfull/adapter",
+  "split": "test",
+  "load_4bit": true,
+  "use_uncanny": false,
+  "length_normalize": false,
+  "reference": "base",
+  "results": {
+    "logp": {
+      "accuracy": 0.6003898635477583,
+      "mean_gap": 5.288410186767578,
+      "n": 513,
+      "ci95": [
+        0.5574079473898678,
+        0.6418794164755796
+      ]
+    },
+    "reward": {
+      "accuracy": 0.6101364522417154,
+      "mean_gap": 4.555376052856445,
+      "n": 513,
+      "ci95": [
+        0.5672616836401125,
+        0.6513739679792618
+      ]
+    }
+  }
+}

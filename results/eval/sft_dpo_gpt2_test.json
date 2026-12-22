@@ -1,0 +1,29 @@
+{
+  "model": "gpt2",
+  "adapter": "runs/sft_dpo_gpt2/adapter",
+  "split": "test",
+  "load_4bit": false,
+  "use_uncanny": false,
+  "length_normalize": false,
+  "reference": "ref_adapter",
+  "results": {
+    "logp": {
+      "accuracy": 0.571150097465887,
+      "mean_gap": 4.644891262054443,
+      "n": 513,
+      "ci95": [
+        0.5279496941087075,
+        0.6132928064949591
+      ]
+    },
+    "reward": {
+      "accuracy": 0.6179337231968811,
+      "mean_gap": 5.402346134185791,
+      "n": 513,
+      "ci95": [
+        0.5751572681219685,
+        0.6589570137005474
+      ]
+    }
+  }
+}

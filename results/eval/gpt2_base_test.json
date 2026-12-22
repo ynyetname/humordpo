@@ -1,0 +1,20 @@
+{
+  "model": "gpt2",
+  "adapter": null,
+  "split": "test",
+  "load_4bit": false,
+  "use_uncanny": false,
+  "length_normalize": false,
+  "reference": "base",
+  "results": {
+    "logp": {
+      "accuracy": 0.5165692007797271,
+      "mean_gap": -0.8257429003715515,
+      "n": 513,
+      "ci95": [
+        0.4733625892545602,
+        0.5595294999271155
+      ]
+    }
+  }
+}

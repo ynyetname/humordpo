@@ -1,0 +1,29 @@
+{
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "adapter": "runs/sft_dpo_qwen_b05/adapter",
+  "split": "validation",
+  "load_4bit": true,
+  "use_uncanny": false,
+  "length_normalize": false,
+  "reference": "ref_adapter",
+  "results": {
+    "logp": {
+      "accuracy": 0.5581854043392505,
+      "mean_gap": 2.142759084701538,
+      "n": 507,
+      "ci95": [
+        0.5146808413128855,
+        0.6008148426721306
+      ]
+    },
+    "reward": {
+      "accuracy": 0.5857988165680473,
+      "mean_gap": 1.1144468784332275,
+      "n": 507,
+      "ci95": [
+        0.5424325007916182,
+        0.6278746942371343
+      ]
+    }
+  }
+}
