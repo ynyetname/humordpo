@@ -15,3 +15,4 @@ datasets>=5.0
 bitsandbytes>=0.50   # 4-bit QLoRA, needed for models above ~1B on a 6 GB card
 openai>=3.3          # LLM-as-judge only
 pytest>=8
+matplotlib>=3.8      # README figures only (mk_fig.py)
