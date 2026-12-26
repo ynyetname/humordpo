@@ -10,33 +10,26 @@ RESULTS = Path("results")
 ASSETS = Path("assets")
 DPI = 300
 
-INK, INK_2 = "#191919", "#666666"
-GRID, AXIS, CONNECT, HIGHLIGHT = "#e7e7e7", "#c2c2c2", "#c2c2c2", "#f3f7fd"
-LOGP, REWARD = "#84b9f3", "#1b64be"  # one blue ramp: paper's scoring (light) -> ours (dark)
+INK = "#111111"
+GRID = "#e4e4e4"
+OURS = "#e8834e"        # filled orange: implicit reward
+BAR = "#f3c4a6"         # peach connector
 LABELS = {"logp": "Paper's scoring (log-likelihood)", "reward": "Our scoring (implicit reward)"}
-
-ADAPTERS = [
-    ("gpt2_beta0.1_nfull", "GPT-2, DPO"),
-    ("sft_dpo_gpt2_b001", "GPT-2, SFT then DPO (β 0.01)"),
-    ("sft_dpo_gpt2", "GPT-2, SFT then DPO (β 0.1)"),
-    ("sft_dpo_gpt2_b05", "GPT-2, SFT then DPO (β 0.5)"),
-    ("Qwen2.5-1.5B-Instruct_beta0.1_nfull", "Qwen 1.5B, DPO"),
-    ("sft_dpo_qwen_b05", "Qwen 1.5B, SFT then DPO (β 0.5)"),
-]
+XLABEL = "Agrees with the human-preferred caption (%)"
+XLIM, XTICKS = (49, 67), [50, 55, 60, 65]
 
 plt.rcParams.update({
-    "font.family": ["Segoe UI", "DejaVu Sans"],
-    "font.size": 12,
+    "font.family": "serif",
+    "font.serif": ["Times New Roman", "STIXGeneral", "DejaVu Serif"],
+    "mathtext.fontset": "stix",
+    "font.size": 15,
     "text.color": INK,
-    "axes.labelcolor": INK_2,
-    "axes.edgecolor": AXIS,
-    "axes.linewidth": 1,
-    "xtick.color": INK_2,
+    "axes.labelcolor": INK,
+    "axes.edgecolor": INK,
+    "xtick.color": INK,
     "ytick.color": INK,
-    "xtick.labelsize": 11,
-    "ytick.labelsize": 12,
-    "xtick.major.size": 0,
-    "ytick.major.size": 0,
+    "xtick.labelsize": 15,
+    "ytick.labelsize": 16,
     "figure.facecolor": "white",
     "savefig.facecolor": "white",
 })
@@ -46,130 +39,89 @@ def load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def pct(x: float) -> float:
-    return 100 * x
+def acc(res: dict) -> float:
+    return 100 * res["accuracy"]
 
 
-def style(ax, grid_axis: str = "x") -> None:
-    for side in ("top", "right", "left"):
-        ax.spines[side].set_visible(False)
-    ax.grid(axis=grid_axis, color=GRID, linewidth=1)
-    ax.set_axisbelow(True)
+def eval_pair(run: str, split: str) -> tuple[float, float]:
+    r = load(RESULTS / "eval" / f"{run}_{split}.json")["results"]
+    return acc(r["logp"]), acc(r["reward"])
 
 
-def dot(ax, x, y, color, size=11, zorder=3):
-    ax.plot(x, y, "o", color=color, markersize=size, markeredgecolor="white",
-            markeredgewidth=2, zorder=zorder)
+def dumbbell(panels: list[tuple[str, list[tuple[str, float, float]]]], name: str,
+             row_height: float = 0.62) -> None:
+    """One row per item: hollow circle = paper's scoring, orange dot = ours."""
+    n_rows = len(panels[0][1])
+    fig, axes = plt.subplots(1, len(panels), sharey=True,
+                             figsize=(13, 1.9 + row_height * n_rows))
+    ys = list(range(n_rows))[::-1]
+    for ax, (title, rows) in zip(axes, panels):
+        for y, (_, base, ours) in zip(ys, rows):
+            ax.plot([base, ours], [y, y], color=BAR, linewidth=6, solid_capstyle="butt", zorder=1)
+            ax.plot(base, y, "o", markersize=13, markerfacecolor="white",
+                    markeredgecolor=INK, markeredgewidth=2.2, zorder=3)
+            ax.plot(ours, y, "o", markersize=13, color=OURS, markeredgecolor=OURS, zorder=3)
+        for side in ("top", "right", "left"):
+            ax.spines[side].set_visible(False)
+        ax.spines["bottom"].set_linewidth(1.6)
+        ax.grid(axis="x", color=GRID, linewidth=1.2)
+        ax.set_axisbelow(True)
+        ax.set_xlim(*XLIM)
+        ax.set_xticks(XTICKS)
+        ax.tick_params(axis="x", length=6, width=1.4, direction="out")
+        ax.tick_params(axis="y", length=0, pad=10)
+        ax.set_title(title, fontsize=17, pad=12)
+    axes[0].set_yticks(ys, [label for label, _, _ in panels[0][1]])
+    axes[0].set_ylim(-0.6, n_rows - 0.4)
 
-
-def legend_handles():
-    return [Line2D([], [], marker="o", linestyle="", markersize=11, color=c,
-                   markeredgecolor="white", markeredgewidth=2, label=LABELS[k])
-            for k, c in (("logp", LOGP), ("reward", REWARD))]
-
-
-def header(fig, title: str, subtitle: str, sub_y: float) -> None:
-    fig.text(0.015, 0.975, title, fontsize=17, fontweight="semibold", va="top")
-    fig.text(0.015, sub_y, subtitle, fontsize=12, color=INK_2, va="top", linespacing=1.4)
-
-
-def percent_axis(ax, chance_label: bool = False) -> None:
-    def fmt(v, _):
-        return "50%\ncoin flip" if chance_label and round(v) == 50 else f"{v:.0f}%"
-    ax.xaxis.set_major_formatter(fmt)
-
-
-def save(fig, name: str) -> None:
+    handles = [
+        Line2D([], [], marker="o", linestyle="", markersize=13, markerfacecolor="white",
+               markeredgecolor=INK, markeredgewidth=2.2, label=LABELS["logp"]),
+        Line2D([], [], marker="o", linestyle="", markersize=13, color=OURS, label=LABELS["reward"]),
+    ]
+    h = fig.get_figheight()
+    left, right = 0.27, 0.985
+    fig.legend(handles=handles, loc="upper right", ncol=2, frameon=False, fontsize=15,
+               bbox_to_anchor=(right, 1.0), handletextpad=0.4, columnspacing=2.2)
+    fig.subplots_adjust(left=left, right=right, top=1 - 0.95 / h, bottom=0.78 / h, wspace=0.08)
+    fig.text((left + right) / 2, 0.06 / h, XLABEL, ha="center", va="bottom", fontsize=16)
     fig.savefig(ASSETS / name, dpi=DPI)
     plt.close(fig)
 
 
 def scorer_comparison() -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(13, 6.2), sharey=True)
-    rows = list(range(len(ADAPTERS)))[::-1]
-    for ax, split, name in zip(axes, ("validation", "test"),
-                               ("Validation set (507 caption pairs)", "Test set (513 caption pairs)")):
-        style(ax)
-        for y, (run, _) in zip(rows, ADAPTERS):
-            r = load(RESULTS / "eval" / f"{run}_{split}.json")["results"]
-            a, b = pct(r["logp"]["accuracy"]), pct(r["reward"]["accuracy"])
-            ax.plot([a, b], [y, y], color=CONNECT, linewidth=2.5, zorder=2, solid_capstyle="round")
-            dot(ax, a, y, LOGP)
-            dot(ax, b, y, REWARD)
-            ax.text(b + 0.55, y, f"+{b - a:.1f}", va="center", fontsize=11.5, color=INK_2)
-        ax.set_xlim(50, 67)
-        ax.set_xticks(range(50, 67, 4))
-        percent_axis(ax, chance_label=True)
-        ax.set_title(name, loc="left", fontsize=12.5, color=INK_2, pad=10)
-    axes[0].set_yticks(rows, [label for _, label in ADAPTERS])
-    axes[0].set_ylim(-0.7, len(ADAPTERS) - 0.3)
-    header(fig, "Same models, better scoring: every one picks the funnier caption more often",
-           "How often each model agrees with the human-preferred caption. Light dot = the paper's "
-           "way of scoring,\ndark dot = scoring with the reward DPO actually learns. "
-           "The number is the gain in percentage points.", sub_y=0.915)
-    fig.legend(handles=legend_handles(), loc="lower center", ncol=2, frameon=False,
-               bbox_to_anchor=(0.5, 0.0), fontsize=12, columnspacing=2.5)
-    fig.subplots_adjust(left=0.205, right=0.975, top=0.75, bottom=0.18, wspace=0.12)
-    save(fig, "scorer_comparison.png")
+    adapters = [
+        ("gpt2_beta0.1_nfull", "GPT-2, DPO"),
+        ("sft_dpo_gpt2_b001", "GPT-2, SFT→DPO (β = 0.01)"),
+        ("sft_dpo_gpt2", "GPT-2, SFT→DPO (β = 0.1)"),
+        ("sft_dpo_gpt2_b05", "GPT-2, SFT→DPO (β = 0.5)"),
+        ("Qwen2.5-1.5B-Instruct_beta0.1_nfull", "Qwen 1.5B, DPO"),
+        ("sft_dpo_qwen_b05", "Qwen 1.5B, SFT→DPO (β = 0.5)"),
+    ]
+    panels = [(title, [(label, *eval_pair(run, split)) for run, label in adapters])
+              for title, split in (("Validation (n = 507)", "validation"), ("Test (n = 513)", "test"))]
+    dumbbell(panels, "scorer_comparison.png")
 
 
 def seed_robustness() -> None:
-    data = [load(RESULTS / f"gpt2_dpo_uncanny{s}.json") for s in ("", "_s1", "_s2")]
-    fig, axes = plt.subplots(1, 2, figsize=(13, 4.6), sharey=True)
-    for ax, split, name in zip(axes, ("val", "test"),
-                               ("Validation set (507 caption pairs)", "Test set (513 caption pairs)")):
-        style(ax)
-        for y, (key, color) in enumerate(((f"{split}_post", LOGP), (f"{split}_post_reward", REWARD))):
-            vals = [pct(d[key]["accuracy"]) for d in data]
-            mean = sum(vals) / len(vals)
-            for v in vals:
-                dot(ax, v, y, color)
-            ax.plot([mean, mean], [y - 0.26, y + 0.26], color=INK, linewidth=2.5, zorder=4,
-                    solid_capstyle="round")
-            ax.text(mean, y + 0.34, f"average {mean:.1f}%", ha="center", va="bottom",
-                    fontsize=11.5, color=INK_2)
-        ax.set_xlim(54, 67)
-        ax.set_xticks(range(54, 67, 2))
-        percent_axis(ax)
-        ax.set_title(name, loc="left", fontsize=12.5, color=INK_2, pad=10)
-    axes[0].set_yticks([0, 1], ["Paper's scoring\n(log-likelihood)", "Our scoring\n(implicit reward)"])
-    axes[0].set_ylim(-0.5, 1.8)
-    header(fig, "Not a lucky run: three training seeds, same result",
-           "The best GPT-2 setup trained three times from scratch. Each dot is one run; "
-           "the black bar is the average.", sub_y=0.885)
-    fig.subplots_adjust(left=0.15, right=0.975, top=0.70, bottom=0.10, wspace=0.1)
-    save(fig, "seed_robustness.png")
+    runs = [("Seed 42", ""), ("Seed 1", "_s1"), ("Seed 2", "_s2")]
+    data = {label: load(RESULTS / f"gpt2_dpo_uncanny{sfx}.json") for label, sfx in runs}
+    panels = []
+    for title, split in (("Validation (n = 507)", "val"), ("Test (n = 513)", "test")):
+        rows = [(label, acc(d[f"{split}_post"]), acc(d[f"{split}_post_reward"]))
+                for label, d in data.items()]
+        rows.append(("Average of 3 seeds", sum(r[1] for r in rows) / 3, sum(r[2] for r in rows) / 3))
+        panels.append((title, rows))
+    dumbbell(panels, "seed_robustness.png")
 
 
 def beta_tradeoff() -> None:
-    sweep = [("sft_dpo_gpt2_b001", "0.01", "writes only\n'.......'"),
-             ("sft_dpo_gpt2", "0.1", "writes dash\nand hyphen spam"),
-             ("sft_dpo_gpt2_b05", "0.5", "writes real\ncaptions")]
-    xs = list(range(len(sweep)))
-    series = {k: [pct(load(RESULTS / "eval" / f"{run}_test.json")["results"][k]["accuracy"])
-                  for run, _, _ in sweep] for k in ("logp", "reward")}
-    fig, ax = plt.subplots(figsize=(11, 6.4))
-    style(ax, grid_axis="y")
-    ax.axvspan(xs[-1] - 0.32, xs[-1] + 0.32, color=HIGHLIGHT, zorder=0)
-    for key, color in (("logp", LOGP), ("reward", REWARD)):
-        ax.plot(xs, series[key], color=color, linewidth=2.5, zorder=2, solid_capstyle="round")
-        for x, v in zip(xs, series[key]):
-            dot(ax, x, v, color)
-        ax.text(xs[-1] + 0.42, series[key][-1], f"{LABELS[key]}\n{series[key][-1]:.1f}%",
-                va="center", fontsize=12, color=INK, clip_on=False, linespacing=1.4)
-    ax.set_xticks(xs, [f"β = {b}\n{note}" for _, b, note in sweep])
-    ax.tick_params(axis="x", colors=INK, pad=8, labelsize=12)
-    ax.set_xlim(-0.4, 2.35)
-    ax.set_ylim(54, 64)
-    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
-    ax.tick_params(axis="y", colors=INK_2, labelsize=11)
-    ax.set_ylabel("Agrees with the human pick (test set)", fontsize=11.5, labelpad=10)
-    header(fig, "The model that can actually write doesn't have to rank worse",
-           "GPT-2 trained with SFT then DPO at three strengths (β). Under the paper's scoring the "
-           "writer\n(shaded) looks ~4 points worse; scored with the implicit reward it is on par.",
-           sub_y=0.915)
-    fig.subplots_adjust(left=0.09, right=0.70, top=0.78, bottom=0.17)
-    save(fig, "beta_tradeoff.png")
+    sweep = [("sft_dpo_gpt2_b001", "β = 0.01  (writes only dots)"),
+             ("sft_dpo_gpt2", "β = 0.1  (writes dash spam)"),
+             ("sft_dpo_gpt2_b05", "β = 0.5  (writes real captions)")]
+    panels = [(title, [(label, *eval_pair(run, split)) for run, label in sweep])
+              for title, split in (("Validation (n = 507)", "validation"), ("Test (n = 513)", "test"))]
+    dumbbell(panels, "beta_tradeoff.png")
 
 
 def main() -> None:
